@@ -79,7 +79,7 @@ for(let i=0;i<28;i++){
 
 const world=new RAPIER.World({x:0,y:-9.81,z:0});
 world.timestep=1/120;
-const floorBody=world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(0,-.25,0));
+const floorBody=world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(0,-.01,0));
 world.createCollider(RAPIER.ColliderDesc.cuboid(325,.1,325).setFriction(1.1),floorBody);
 const chassis=world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(0,1.05,82).setLinearDamping(.04).setAngularDamping(.65).setCanSleep(false));
 world.createCollider(RAPIER.ColliderDesc.cuboid(.91,.34,2.05).setDensity(620).setFriction(.7).setRestitution(.02),chassis);
@@ -124,7 +124,7 @@ for(const x of [-.98,.98])for(const z of [-1.35,1.35]){
  const tire=new THREE.Mesh(new THREE.CylinderGeometry(.39,.39,.28,24),new THREE.MeshStandardMaterial({color:0x101214,roughness:.95}));
  tire.rotation.z=Math.PI/2;tire.castShadow=true;pivot.add(tire);
  const rim=new THREE.Mesh(new THREE.CylinderGeometry(.235,.235,.292,16),new THREE.MeshStandardMaterial({color:0x9ba5ad,metalness:.85,roughness:.25}));
- rim.rotation.z=Math.PI/2;pivot.add(rim);wheels.push({pivot,front:z>0});
+ rim.rotation.z=Math.PI/2;pivot.add(rim);wheels.push({pivot,front:z>0,x,z});
 }
 for(let z=-175;z<=175;z+=7)for(const x of [-12,12]){
  const barrier=box(1,.8,6,new THREE.MeshStandardMaterial({color:0xb8bec1,metalness:.15,roughness:.65}),x,.35,z);
@@ -215,7 +215,7 @@ function applyVehicleForces(dt){
   let longitudinalForce=clamp(slipRatio*normalLoad*5.2,-tyreMu*normalLoad,tyreMu*normalLoad);
   let lateralForce=clamp(-slipAngle*cornerStiffness,-tyreMu*normalLoad,tyreMu*normalLoad);
   const driveTorque=wheel.front?0:totalDriveTorque/drivenWheelCount;
-  const brakeShare=wheel.front?.27:.23;
+  const brakeShare=wheel.front ? .27 : .23;
   const brakeTorque=brake*mass*9.81*1.05*wheelRadius*brakeShare+(keys.has('Space')&&!wheel.front?mass*9.81*.75*wheelRadius*.5:0);
   const brakeForce=brakeTorque/wheelRadius;
   if(Math.abs(vLong)>0.4)longitudinalForce-=Math.sign(vLong)*Math.min(brakeForce,Math.abs(longitudinalForce)+brakeForce);
@@ -258,7 +258,7 @@ function animate(){
  speed=lv.z;
  car.position.set(p.x,p.y,p.z);car.quaternion.copy(q);
  for(const wheel of wheelState){
-  const visual=wheels[wheelState.indexOf(wheel)];
+  const visual=wheels.find(item=>item.x===wheel.x&&item.z===wheel.z);
   if(visual){visual.pivot.rotation.y=wheel.front?steer*.49*(1-clamp(Math.abs(speed)*3.6/250,.12,.72)):0;visual.pivot.rotation.x-=wheel.omega*frameDt;}
  }
  const kmh=Math.abs(speed)*3.6;
