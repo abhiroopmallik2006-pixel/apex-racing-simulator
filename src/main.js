@@ -137,68 +137,135 @@ const keys=new Set();
 addEventListener('keydown',e=>{
  keys.add(e.code);
  if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code))e.preventDefault();
- if(e.code==='KeyC')cameraMode=(cameraMode+1)%2;
- if(e.code==='KeyR')resetCar();
+ if(e.code==='KeyC'&&!e.repeat)cameraMode=(cameraMode+1)%2;
+ if(e.code==='KeyR'&&!e.repeat)resetCar();
 });
 addEventListener('keyup',e=>keys.delete(e.code));
+addEventListener('blur',()=>keys.clear());
 let cameraMode=0,steer=0,throttle=0,brake=0,gear=1,rpm=1200,speed=0;
 function resetCar(){
  chassis.setTranslation({x:0,y:1.05,z:82},true);
  chassis.setRotation({x:0,y:0,z:0,w:1},true);
  chassis.setLinvel({x:0,y:0,z:0},true);
  chassis.setAngvel({x:0,y:0,z:0},true);
+ for(const w of wheelState)w.omega=0;
 }
-const maxSteer=.48,mass=1180,wheelRadius=.34;
-const gears=[0,3.1,2.15,1.62,1.28,1.05,.88],finalDrive=3.7;
-function torqueCurve(r){const n=r/7200;return 430*Math.max(.35,Math.sin(Math.PI*Math.min(.98,n)*.72))*(1-.18*n);}
+const mass=1180,wheelRadius=.34,wheelBase=2.7,trackWidth=1.96;
+const gears=[0,3.05,2.12,1.62,1.29,1.06,.88],finalDrive=3.55;
+const wheelState=[
+ {x:-trackWidth/2,z:wheelBase/2,front:true,omega:0,compression:0},
+ {x: trackWidth/2,z:wheelBase/2,front:true,omega:0,compression:0},
+ {x:-trackWidth/2,z:-wheelBase/2,front:false,omega:0,compression:0},
+ {x: trackWidth/2,z:-wheelBase/2,front:false,omega:0,compression:0}
+];
+const suspensionRest=.55,suspensionTravel=.19,springRate=34000,damperRate=4300;
+const tyreMu=1.38,cornerStiffness=82000,driveTorqueMax=430;
+function torqueCurve(r){const n=clamp(r/7200,0,1.05);return driveTorqueMax*(.48+.52*Math.sin(Math.PI*Math.min(n,.98)*.72))*(1-.16*n);}
 function clamp(v,a,b){return Math.max(a,Math.min(b,v));}
 function smooth(a,b,k,dt){return a+(b-a)*(1-Math.exp(-k*dt));}
+function vec(v){return new THREE.Vector3(v.x,v.y,v.z);}
+function pointVelocity(point,position){
+ const linear=vec(chassis.linvel()),angular=vec(chassis.angvel());
+ return linear.add(angular.cross(point.clone().sub(position)));
+}
+function applyVehicleForces(dt){
+ const pose=chassis.translation(),rotation=chassis.rotation();
+ const position=vec(pose),q=new THREE.Quaternion(rotation.x,rotation.y,rotation.z,rotation.w);
+ const carForward=new THREE.Vector3(0,0,1).applyQuaternion(q);
+ const carRight=new THREE.Vector3(1,0,0).applyQuaternion(q);
+ const carUp=new THREE.Vector3(0,1,0).applyQuaternion(q);
+ const velocity=vec(chassis.linvel()),localVelocity=velocity.clone().applyQuaternion(q.clone().invert());
+ const forwardSpeed=localVelocity.z,lateralSpeed=localVelocity.x;
+ const kmh=Math.abs(forwardSpeed)*3.6;
+ const steerAngle=steer*.49*(1-clamp(kmh/250,.12,.72));
+ const wheelRpm=Math.abs(forwardSpeed)/wheelRadius*60/(2*Math.PI);
+ const engineRpm=clamp(Math.max(1100,wheelRpm*gears[gear]*finalDrive),1100,7600);
+ rpm=smooth(rpm,engineRpm,5,dt);
+ const engineTorque=torqueCurve(rpm)*throttle;
+ const totalDriveTorque=engineTorque*gears[gear]*finalDrive*.88;
+ const aeroDownforce=Math.min(1600,forwardSpeed*forwardSpeed*1.45);
+ chassis.addForce({x:-carUp.x*aeroDownforce,y:-carUp.y*aeroDownforce,z:-carUp.z*aeroDownforce},true);
+ let drivenWheelCount=2;
+ for(const wheel of wheelState){
+  const localMount=new THREE.Vector3(wheel.x,-.23,wheel.z);
+  const mount=localMount.applyQuaternion(q).add(position);
+  const rayDirection=carUp.clone().negate();
+  const ray=new RAPIER.Ray({x:mount.x,y:mount.y,z:mount.z},{x:rayDirection.x,y:rayDirection.y,z:rayDirection.z});
+  const hit=world.castRay(ray,suspensionRest+suspensionTravel+wheelRadius+.12,true,undefined,undefined,undefined,chassis);
+  if(!hit){wheel.compression=0;continue;}
+  const distance=hit.timeOfImpact;
+  const suspensionLength=distance-wheelRadius;
+  const compression=clamp(suspensionRest-suspensionLength,0,suspensionTravel);
+  const contact=mount.clone().addScaledVector(rayDirection,distance);
+  const contactVelocity=pointVelocity(contact,position);
+  const suspensionVelocity=contactVelocity.dot(carUp);
+  const springForce=Math.max(0,springRate*compression-damperRate*suspensionVelocity);
+  const normalLoad=springForce;
+  wheel.compression=compression;
+  const support=carUp.clone().multiplyScalar(springForce);
+  chassis.addForceAtPoint({x:support.x,y:support.y,z:support.z},{x:mount.x,y:mount.y,z:mount.z},true);
 
+  const wheelSteer=wheel.front?steerAngle:0;
+  const wheelForward=carForward.clone().applyAxisAngle(carUp,wheelSteer);
+  const wheelRight=carRight.clone().applyAxisAngle(carUp,wheelSteer);
+  const vLong=contactVelocity.dot(wheelForward);
+  const vLat=contactVelocity.dot(wheelRight);
+  const slipAngle=Math.atan2(vLat,Math.max(Math.abs(vLong),2));
+  const slipRatio=(wheel.omega*wheelRadius-vLong)/Math.max(Math.abs(vLong),4);
+  let longitudinalForce=clamp(slipRatio*normalLoad*5.2,-tyreMu*normalLoad,tyreMu*normalLoad);
+  let lateralForce=clamp(-slipAngle*cornerStiffness,-tyreMu*normalLoad,tyreMu*normalLoad);
+  const driveTorque=wheel.front?0:totalDriveTorque/drivenWheelCount;
+  const brakeShare=wheel.front?.27:.23;
+  const brakeTorque=brake*mass*9.81*1.05*wheelRadius*brakeShare+(keys.has('Space')&&!wheel.front?mass*9.81*.75*wheelRadius*.5:0);
+  const brakeForce=brakeTorque/wheelRadius;
+  if(Math.abs(vLong)>0.4)longitudinalForce-=Math.sign(vLong)*Math.min(brakeForce,Math.abs(longitudinalForce)+brakeForce);
+  const combined=Math.hypot(longitudinalForce,lateralForce),limit=tyreMu*normalLoad;
+  if(combined>limit&&combined>0){const scale=limit/combined;longitudinalForce*=scale;lateralForce*=scale;}
+  const tyreForce=wheelForward.clone().multiplyScalar(longitudinalForce).addScaledVector(wheelRight,lateralForce);
+  chassis.addForceAtPoint({x:tyreForce.x,y:tyreForce.y,z:tyreForce.z},{x:contact.x,y:contact.y,z:contact.z},true);
+  const wheelInertia=1.25;
+  const wheelNetTorque=driveTorque-longitudinalForce*wheelRadius-Math.sign(wheel.omega||vLong)*brakeTorque;
+  wheel.omega+=wheelNetTorque/wheelInertia*dt;
+  wheel.omega=clamp(wheel.omega,-420,420);
+ }
+ // Rolling and aerodynamic drag oppose motion, independent of steering input.
+ const drag=0.39*forwardSpeed*Math.abs(forwardSpeed);
+ const rolling=mass*9.81*.012*Math.sign(forwardSpeed);
+ const resistance=carForward.clone().multiplyScalar(-drag-rolling);
+ chassis.addForce({x:resistance.x,y:resistance.y,z:resistance.z},true);
+}
 const clock=new THREE.Clock();let accumulator=0;
 function animate(){
  requestAnimationFrame(animate);
- const dt=Math.min(clock.getDelta(),.04);
- throttle=smooth(throttle,(keys.has('KeyW')||keys.has('ArrowUp'))?1:0,1.7,dt);
- brake=smooth(brake,(keys.has('KeyS')||keys.has('ArrowDown'))?1:0,8,dt);
+ const frameDt=Math.min(clock.getDelta(),.05);
+ throttle=smooth(throttle,(keys.has('KeyW')||keys.has('ArrowUp'))?1:0,1.05,frameDt);
+ brake=smooth(brake,(keys.has('KeyS')||keys.has('ArrowDown'))?1:0,5,frameDt);
  const steerInput=(keys.has('KeyA')||keys.has('ArrowLeft')?1:0)-(keys.has('KeyD')||keys.has('ArrowRight')?1:0);
- steer=smooth(steer,steerInput,4.5,dt);
- const handbrake=keys.has('Space');
- const rot=chassis.rotation(),q=new THREE.Quaternion(rot.x,rot.y,rot.z,rot.w),inv=q.clone().invert();
- const lv=chassis.linvel(),localVel=new THREE.Vector3(lv.x,lv.y,lv.z).applyQuaternion(inv);
- speed=localVel.z;const kmh=Math.abs(speed)*3.6;
- const steerAngle=steer*maxSteer*(1-clamp(kmh/260,.05,.65));
- const wheelRpm=Math.abs(speed)/wheelRadius*60/(2*Math.PI);
- const estimatedRpm=Math.max(1100,wheelRpm*gears[gear]*finalDrive);
- if(estimatedRpm>6900&&gear<6)gear++;
- if(estimatedRpm<2600&&gear>1)gear--;
- rpm=smooth(rpm,clamp(estimatedRpm,1100,7600),8,dt);
- const engineTorque=torqueCurve(rpm)*throttle;
- const rawDriveForce=engineTorque*gears[gear]*finalDrive*.88/wheelRadius;
- const driveForce=Math.min(rawDriveForce,6800);
- const drag=.42*speed*Math.abs(speed),rolling=mass*9.81*.014*Math.sign(speed);
- const longitudinal=driveForce-drag-rolling-brake*Math.sign(speed)*mass*9.5;
+ steer=smooth(steer,steerInput,3.2,frameDt);
+ accumulator+=frameDt;
+ const fixedDt=1/120;
+ let steps=0;
+ while(accumulator>=fixedDt&&steps<8){
+  applyVehicleForces(fixedDt);
+  world.step();
+  accumulator-=fixedDt;steps++;
+ }
+ const p=chassis.translation(),r=chassis.rotation();
+ const q=new THREE.Quaternion(r.x,r.y,r.z,r.w);
  const forward=new THREE.Vector3(0,0,1).applyQuaternion(q);
  const right=new THREE.Vector3(1,0,0).applyQuaternion(q);
- chassis.addForce({x:forward.x*longitudinal,y:0,z:forward.z*longitudinal},true);
- const yawRate=chassis.angvel().y,lateral=localVel.x;
- const frontSlip=Math.atan2(lateral+yawRate*2.7*.5,Math.max(1,Math.abs(speed)))-steerAngle;
- const rearSlip=Math.atan2(lateral-yawRate*2.7*.5,Math.max(1,Math.abs(speed)));
- const normalFront=mass*9.81*.48,normalRear=mass*9.81*.52;
- const cornerFront=clamp(-frontSlip*normalFront*5.8,-normalFront*1.45,normalFront*1.45);
- const cornerRear=clamp(-rearSlip*normalRear*5.5,-normalRear*1.4,normalRear*1.4);
- chassis.addForce({x:right.x*(cornerFront+cornerRear),y:0,z:right.z*(cornerFront+cornerRear)},true);
- chassis.addTorque({x:0,y:(cornerFront-cornerRear)*2.7*.5*.72,z:0},true);
- if(handbrake&&Math.abs(speed)>2)chassis.addTorque({x:0,y:-steer*1200,z:0},true);
- chassis.addForce({x:0,y:-Math.min(900,Math.abs(speed)**2*1.15),z:0},true);
- accumulator+=dt;
- while(accumulator>=1/120){world.step();accumulator-=1/120;}
- const p=chassis.translation(),r=chassis.rotation();
- car.position.set(p.x,p.y,p.z);car.quaternion.set(r.x,r.y,r.z,r.w);
- for(const w of wheels)w.pivot.rotation.y=w.front?steerAngle:0;
+ const lv=vec(chassis.linvel()).applyQuaternion(q.clone().invert());
+ speed=lv.z;
+ car.position.set(p.x,p.y,p.z);car.quaternion.copy(q);
+ for(const wheel of wheelState){
+  const visual=wheels[wheelState.indexOf(wheel)];
+  if(visual){visual.pivot.rotation.y=wheel.front?steer*.49*(1-clamp(Math.abs(speed)*3.6/250,.12,.72)):0;visual.pivot.rotation.x-=wheel.omega*frameDt;}
+ }
+ const kmh=Math.abs(speed)*3.6;
  let desired,look;
- if(cameraMode===0){desired=new THREE.Vector3(p.x+forward.x*-8,p.y+4.1,p.z+forward.z*-8);look=new THREE.Vector3(p.x,p.y+1,p.z);}
+ if(cameraMode===0){desired=new THREE.Vector3(p.x+right.x*.25+forward.x*-8,p.y+4.1,p.z+forward.z*-8);look=new THREE.Vector3(p.x,p.y+1,p.z);}
  else{desired=new THREE.Vector3(p.x+forward.x*.35,p.y+1.45,p.z+forward.z*.55);look=new THREE.Vector3(p.x+forward.x*18,p.y+1.2,p.z+forward.z*18);}
- camera.position.lerp(desired,1-Math.exp(-5*dt));camera.lookAt(look);
+ camera.position.lerp(desired,1-Math.exp(-5*frameDt));camera.lookAt(look);
  $('speed').textContent=String(Math.round(kmh)).padStart(3,'0');
  $('gear').textContent=String(gear);$('rpm').textContent=String(Math.round(rpm/100)*100);
  renderer.render(scene,camera);
