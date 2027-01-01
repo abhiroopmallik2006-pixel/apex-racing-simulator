@@ -4,23 +4,27 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#080d14" />
-  <title>Apex Racing Simulator</title>
+  <meta name="description" content="Apex Racing Simulator — browser-based track racing prototype." />
+  <title>APEX Racing Simulator</title>
 </head>
 <body>
-  <div id="app">
-    <div id="hud">
-      <div class="brand"><span class="brand-mark">A</span><div><strong>APEX</strong><small>RACING SIMULATOR</small></div></div>
-      <div class="telemetry">
-        <div><span class="muted">SPEED</span><strong id="speed">000</strong><em>KM/H</em></div>
-        <div><span class="muted">GEAR</span><strong id="gear">1</strong></div>
-        <div><span class="muted">RPM</span><strong id="rpm">1200</strong></div>
+  <main id="app">
+    <header id="hud">
+      <div class="brand">
+        <span class="brand-mark">A</span>
+        <div><strong>APEX</strong><small>RACING SIMULATOR</small></div>
       </div>
-      <div class="status"><i></i> PHYSICS TEST SESSION</div>
-    </div>
-    <div id="help"><b>DRIVE</b> W / ↑ throttle &nbsp; S / ↓ brake &nbsp; A D / ← → steer &nbsp; SPACE handbrake &nbsp; C camera &nbsp; R reset</div>
-    <div id="footer"><span>APEX // TEST CIRCUIT 01</span><span>ASPHALT · DRY</span></div>
-    <div id="loading">INITIALISING VEHICLE DYNAMICS…</div>
-  </div>
+      <div class="session"><span class="live-dot"></span><div><b>OPEN PRACTICE</b><small>TEST CIRCUIT 01 · DRY</small></div></div>
+      <section class="telemetry" aria-label="Vehicle telemetry">
+        <div class="metric speed-metric"><span class="muted">SPEED</span><div><strong id="speed">000</strong><em>KM/H</em></div></div>
+        <div class="metric"><span class="muted">GEAR</span><strong id="gear">1</strong></div>
+        <div class="metric rpm-metric"><span class="muted">ENGINE</span><strong id="rpm">1200</strong><small>RPM</small></div>
+      </section>
+    </header>
+    <div id="help"><b>DRIVE</b><span><kbd>W</kbd> throttle</span><span><kbd>S</kbd> brake</span><span><kbd>A</kbd><kbd>D</kbd> steer</span><span><kbd>SPACE</kbd> handbrake</span><span><kbd>C</kbd> camera</span><span><kbd>R</kbd> reset</span></div>
+    <footer id="footer"><span>APEX MOTORSPORT // VEHICLE TEST 001</span><span>SIMULATION BUILD 0.3</span></footer>
+    <div id="loading"><span class="loader"></span> LOADING VEHICLE SYSTEMS…</div>
+  </main>
   <script type="module" src="/src/main.js"></script>
 </body>
 </html>
