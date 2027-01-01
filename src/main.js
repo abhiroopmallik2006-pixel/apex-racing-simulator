@@ -82,7 +82,7 @@ world.timestep=1/120;
 const floorBody=world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(0,-.01,0));
 world.createCollider(RAPIER.ColliderDesc.cuboid(325,.1,325).setFriction(1.1),floorBody);
 const chassis=world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(0,1.05,82).setLinearDamping(.04).setAngularDamping(.65).setCanSleep(false));
-world.createCollider(RAPIER.ColliderDesc.cuboid(.91,.34,2.05).setDensity(620).setFriction(.7).setRestitution(.02),chassis);
+world.createCollider(RAPIER.ColliderDesc.cuboid(.91,.34,2.05).setDensity(129).setFriction(.7).setRestitution(.02),chassis);
 chassis.setAdditionalMass(520,true);
 
 const car=new THREE.Group();scene.add(car);
