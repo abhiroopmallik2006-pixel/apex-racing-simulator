@@ -66,7 +66,7 @@ for(let row=0;row<5;row++){
 }
 box(34,.5,13,new THREE.MeshStandardMaterial({color:0x202a34,metalness:.25,roughness:.5}),48,5.2,-124);
 for(let x=34;x<=62;x+=7){
- const pole=box(.12,5,.12,wingSupportMat,x,2.5,-116);
+ const pole=box(.12,5,.12,new THREE.MeshStandardMaterial({color:0x242b32,metalness:.45,roughness:.35}),x,2.5,-116);
  pole.castShadow=false;
 }
 
