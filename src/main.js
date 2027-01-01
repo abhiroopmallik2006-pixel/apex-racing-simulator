@@ -259,7 +259,7 @@ function animate(){
  car.position.set(p.x,p.y,p.z);car.quaternion.copy(q);
  for(const wheel of wheelState){
   const visual=wheels.find(item=>item.x===wheel.x&&item.z===wheel.z);
-  if(visual){visual.pivot.rotation.y=wheel.front?steer*.49*(1-clamp(Math.abs(speed)*3.6/250,.12,.72)):0;visual.pivot.rotation.x-=wheel.omega*frameDt;}
+  if(visual){visual.pivot.position.y=-.23-(suspensionRest-wheel.compression);visual.pivot.rotation.y=wheel.front?steer*.49*(1-clamp(Math.abs(speed)*3.6/250,.12,.72)):0;visual.pivot.rotation.x-=wheel.omega*frameDt;}
  }
  const kmh=Math.abs(speed)*3.6;
  let desired,look;
