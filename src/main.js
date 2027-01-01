@@ -57,6 +57,19 @@ const buildingMat=new THREE.MeshStandardMaterial({color:0x69747b,roughness:.8});
 box(38,8,12,buildingMat,36,4,-143);
 box(38,1,13,new THREE.MeshStandardMaterial({color:0x242a30}),36,8.5,-143);
 for(let i=0;i<7;i++)box(3.5,2.2,.12,new THREE.MeshStandardMaterial({color:0x9cb4c1,metalness:.2,roughness:.3}),21+i*5,4.8,-136.8);
+const grandstandMat=new THREE.MeshStandardMaterial({color:0x343d47,roughness:.8});
+const seatMat=new THREE.MeshStandardMaterial({color:0xc43d32,roughness:.8});
+for(let row=0;row<5;row++){
+ const z=-118-row*2.2;
+ box(32,.45,1.8,grandstandMat,48,1+row*.72,z);
+ for(let seat=0;seat<18;seat++)box(.8,.38,.55,seatMat,34+seat*1.65,1.5+row*.72,z-.1);
+}
+box(34,.5,13,new THREE.MeshStandardMaterial({color:0x202a34,metalness:.25,roughness:.5}),48,5.2,-124);
+for(let x=34;x<=62;x+=7){
+ const pole=box(.12,5,.12,wingSupportMat,x,2.5,-116);
+ pole.castShadow=false;
+}
+
 for(let i=0;i<28;i++){
  const x=(Math.random()-.5)*500,z=(Math.random()-.5)*500;
  if(Math.abs(x)<35&&Math.abs(z)<195)continue;
@@ -80,6 +93,27 @@ const body=new THREE.Mesh(new THREE.BoxGeometry(1.85,.48,4.05),bodyMat);body.pos
 const cabin=new THREE.Mesh(new THREE.BoxGeometry(1.42,.48,1.65),glassMat);cabin.position.set(0,.52,-.15);cabin.castShadow=true;car.add(cabin);
 const hood=new THREE.Mesh(new THREE.BoxGeometry(1.68,.13,1.1),bodyMat);hood.position.set(0,.36,1.3);car.add(hood);
 const wing=new THREE.Mesh(new THREE.BoxGeometry(1.9,.08,.38),darkMat);wing.position.set(0,.72,-1.82);car.add(wing);
+const wingSupportMat=new THREE.MeshStandardMaterial({color:0x242b32,metalness:.45,roughness:.35});
+for(const x of [-.62,.62]){
+ const support=new THREE.Mesh(new THREE.BoxGeometry(.07,.28,.09),wingSupportMat);
+ support.position.set(x,.57,-1.82);car.add(support);
+ const mirror=new THREE.Mesh(new THREE.BoxGeometry(.22,.11,.18),bodyMat);
+ mirror.position.set(x*1.42,.43,.42);car.add(mirror);
+}
+const frontBumper=new THREE.Mesh(new THREE.BoxGeometry(1.92,.2,.28),darkMat);
+frontBumper.position.set(0,-.12,2.05);car.add(frontBumper);
+const rearDiffuser=new THREE.Mesh(new THREE.BoxGeometry(1.5,.16,.38),darkMat);
+rearDiffuser.position.set(0,-.23,-2.02);car.add(rearDiffuser);
+for(const x of [-.72,.72]){
+ const skirt=new THREE.Mesh(new THREE.BoxGeometry(.12,.16,2.65),darkMat);
+ skirt.position.set(x,-.19,0);car.add(skirt);
+ const tail=new THREE.Mesh(new THREE.BoxGeometry(.42,.12,.05),new THREE.MeshStandardMaterial({color:0xff3028,emissive:0x9c100a,emissiveIntensity:1.2}));
+ tail.position.set(x*.82,.12,-2.04);car.add(tail);
+}
+const windshield=new THREE.Mesh(new THREE.BoxGeometry(1.34,.035,1.18),glassMat);
+windshield.position.set(0,.79,.18);windshield.rotation.x=-.2;car.add(windshield);
+const roof=new THREE.Mesh(new THREE.BoxGeometry(1.22,.07,.78),bodyMat);
+roof.position.set(0,.79,-.35);car.add(roof);
 for(const x of [-.62,.62]){
  const lamp=new THREE.Mesh(new THREE.BoxGeometry(.38,.12,.04),new THREE.MeshStandardMaterial({color:0xf3f4e6,emissive:0xe7f2ff,emissiveIntensity:1.5}));
  lamp.position.set(x,.12,2.05);car.add(lamp);
