@@ -124,7 +124,7 @@ const clock=new THREE.Clock();let accumulator=0;
 function animate(){
  requestAnimationFrame(animate);
  const dt=Math.min(clock.getDelta(),.04);
- throttle=smooth(throttle,(keys.has('KeyW')||keys.has('ArrowUp'))?1:0,5,dt);
+ throttle=smooth(throttle,(keys.has('KeyW')||keys.has('ArrowUp'))?1:0,1.7,dt);
  brake=smooth(brake,(keys.has('KeyS')||keys.has('ArrowDown'))?1:0,8,dt);
  const steerInput=(keys.has('KeyA')||keys.has('ArrowLeft')?1:0)-(keys.has('KeyD')||keys.has('ArrowRight')?1:0);
  steer=smooth(steer,steerInput,4.5,dt);
@@ -139,7 +139,8 @@ function animate(){
  if(estimatedRpm<2600&&gear>1)gear--;
  rpm=smooth(rpm,clamp(estimatedRpm,1100,7600),8,dt);
  const engineTorque=torqueCurve(rpm)*throttle;
- const driveForce=engineTorque*gears[gear]*finalDrive*.88/wheelRadius;
+ const rawDriveForce=engineTorque*gears[gear]*finalDrive*.88/wheelRadius;
+ const driveForce=Math.min(rawDriveForce,6800);
  const drag=.42*speed*Math.abs(speed),rolling=mass*9.81*.014*Math.sign(speed);
  const longitudinal=driveForce-drag-rolling-brake*Math.sign(speed)*mass*9.5;
  const forward=new THREE.Vector3(0,0,1).applyQuaternion(q);
