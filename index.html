@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#080d14" />
+  <title>Apex Racing Simulator</title>
+</head>
+<body>
+  <div id="app">
+    <div id="hud">
+      <div class="brand"><span class="brand-mark">A</span><div><strong>APEX</strong><small>RACING SIMULATOR</small></div></div>
+      <div class="telemetry">
+        <div><span class="muted">SPEED</span><strong id="speed">000</strong><em>KM/H</em></div>
+        <div><span class="muted">GEAR</span><strong id="gear">1</strong></div>
+        <div><span class="muted">RPM</span><strong id="rpm">1200</strong></div>
+      </div>
+      <div class="status"><i></i> PHYSICS TEST SESSION</div>
+    </div>
+    <div id="help"><b>DRIVE</b> W / ↑ throttle &nbsp; S / ↓ brake &nbsp; A D / ← → steer &nbsp; SPACE handbrake &nbsp; C camera &nbsp; R reset</div>
+    <div id="footer"><span>APEX // TEST CIRCUIT 01</span><span>ASPHALT · DRY</span></div>
+    <div id="loading">INITIALISING VEHICLE DYNAMICS…</div>
+  </div>
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
