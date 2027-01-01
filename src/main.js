@@ -158,7 +158,7 @@ const wheelState=[
  {x:-trackWidth/2,z:-wheelBase/2,front:false,omega:0,compression:0},
  {x: trackWidth/2,z:-wheelBase/2,front:false,omega:0,compression:0}
 ];
-const suspensionRest=.55,suspensionTravel=.19,springRate=34000,damperRate=4300;
+const suspensionRest=.48,suspensionTravel=.16,springRate=30000,damperRate=5200;
 const tyreMu=1.38,cornerStiffness=82000,driveTorqueMax=430;
 function torqueCurve(r){const n=clamp(r/7200,0,1.05);return driveTorqueMax*(.48+.52*Math.sin(Math.PI*Math.min(n,.98)*.72))*(1-.16*n);}
 function clamp(v,a,b){return Math.max(a,Math.min(b,v));}
